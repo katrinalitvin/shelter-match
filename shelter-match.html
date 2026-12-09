@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelter Match</title>
+<meta name="claude:search" content="Shelter Match is a pet adoption finder. People browse adoptable dogs and cats from animal shelters across the United States, filter by state, animal, age, size and good-with-kids, search by name, breed, city or shelter, open a pet's details with the shelter's contact information, and save favorites. It looks like a friendly card grid, similar to a pet adoption listing site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Plan: deep teal accent, cool near-white neutrals, amber tint for dogs, violet tint for cats.
+       Layout: sticky filter bar above a responsive card grid; details open in a side sheet. */
+    --bg: #f4f7f6;
+    --surface: #ffffff;
+    --surface-2: #e9efed;
+    --text: #17302c;
+    --muted: #5b6f6b;
+    --line: #d4dedb;
+    --accent: #0f766e;
+    --accent-ink: #ffffff;
+    --accent-soft: #d8efe9;
+    --dog: #b45309;
+    --dog-soft: #fdebd3;
+    --cat: #6d28d9;
+    --cat-soft: #e9ddfb;
+    --heart: #dc2626;
+    --shadow: 0 8px 24px rgba(23, 48, 44, 0.10);
+    --font-display: "Nunito", "Avenir Next", "Segoe UI", sans-serif;
+    --font-body: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #10201d;
+      --surface: #182b27;
+      --surface-2: #213834;
+      --text: #e7f0ee;
+      --muted: #9fb5b0;
+      --line: #2d4440;
+      --accent: #3cc4b2;
+      --accent-ink: #06201c;
+      --accent-soft: #1b3f3a;
+      --dog: #f5b35a;
+      --dog-soft: #3d2d14;
+      --cat: #c4a7fb;
+      --cat-soft: #2f2250;
+      --heart: #f87171;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #10201d;
+    --surface: #182b27;
+    --surface-2: #213834;
+    --text: #e7f0ee;
+    --muted: #9fb5b0;
+    --line: #2d4440;
+    --accent: #3cc4b2;
+    --accent-ink: #06201c;
+    --accent-soft: #1b3f3a;
+    --dog: #f5b35a;
+    --dog-soft: #3d2d14;
+    --cat: #c4a7fb;
+    --cat-soft: #2f2250;
+    --heart: #f87171;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+
+  header.top { padding: 28px 0 16px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand svg { width: 40px; height: 40px; flex: none; }
+  .brand h1 { font-size: 1.75rem; line-height: 1.1; }
+  .brand p { margin: 2px 0 0; color: var(--muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 0; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .stat b { display: block; font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 0.9rem; }
+
+  .tabs { display: flex; gap: 6px; margin: 18px 0 0; border-bottom: 1px solid var(--line); }
+  .tab { background: none; border: 0; padding: 10px 14px; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 600; margin-bottom: -1px; }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .filters { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
+  .filters form { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+  .field input, .field select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .filters .row2 { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .count { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+  .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 14px; font-weight: 600; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.ghost { background: none; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; padding: 18px 0 40px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; text-align: left; padding: 0; transition: transform .15s ease, box-shadow .15s ease; position: relative; }
+  .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .card .art { height: 150px; display: grid; place-items: center; }
+  .card.dog .art { background: var(--dog-soft); color: var(--dog); }
+  .card.cat .art { background: var(--cat-soft); color: var(--cat); }
+  .card .art svg { width: 84px; height: 84px; }
+  .card .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .card .name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .card h3 { font-size: 1.2rem; }
+  .pill { font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: .02em; text-transform: uppercase; }
+  .card.dog .pill { background: var(--dog-soft); color: var(--dog); }
+  .card.cat .pill { background: var(--cat-soft); color: var(--cat); }
+  .meta { color: var(--muted); font-size: 0.92rem; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .blurb { font-style: italic; color: var(--muted); font-size: 0.95rem; }
+  .where { display: flex; align-items: center; gap: 6px; font-size: 0.92rem; margin-top: auto; }
+  .where svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+  .heart { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; }
+  .heart svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2; }
+  .heart[aria-pressed="true"] svg { fill: var(--heart); stroke: var(--heart); }
+  .card-btn { all: unset; display: block; cursor: pointer; }
+  .card-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: var(--radius); }
+
+  .empty { text-align: center; color: var(--muted); padding: 60px 16px; }
+  .empty h2 { font-size: 1.3rem; margin-bottom: 6px; }
+
+  /* Details sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(10, 20, 18, 0.45); z-index: 20; display: none; }
+  .scrim.open { display: block; }
+  .sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100%); background: var(--surface); z-index: 21; overflow-y: auto; transform: translateX(100%); transition: transform .25s ease; box-shadow: var(--shadow); }
+  .sheet.open { transform: none; }
+  .sheet .art { height: 190px; display: grid; place-items: center; }
+  .sheet.dog .art { background: var(--dog-soft); color: var(--dog); }
+  .sheet.cat .art { background: var(--cat-soft); color: var(--cat); }
+  .sheet .art svg { width: 110px; height: 110px; }
+  .sheet .inner { padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 16px; }
+  .sheet h2 { font-size: 1.7rem; }
+  .sheet .head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+  .sheet .actions { display: flex; gap: 10px; align-items: center; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0; }
+  .facts div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .facts dt { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .facts dd { margin: 0; font-weight: 600; }
+  .yesno { display: flex; flex-wrap: wrap; gap: 8px; }
+  .yesno span { padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; background: var(--surface-2); }
+  .yesno span.yes { background: var(--accent-soft); color: var(--accent); }
+  .shelter { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .shelter h3 { font-size: 1.05rem; margin-bottom: 6px; }
+  .shelter p { margin: 2px 0; }
+  .shelter a { color: var(--accent); }
+  .fee { font-family: var(--font-display); font-size: 1.3rem; color: var(--accent); }
+  .close { border: 1px solid var(--line); background: var(--surface); border-radius: 50%; width: 38px; height: 38px; display: grid; place-items: center; }
+  .close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
+
+  .foot { color: var(--muted); font-size: 0.85rem; padding: 0 0 30px; }
+
+  @media (max-width: 760px) {
+    .filters form { grid-template-columns: 1fr 1fr; }
+    .filters .search { grid-column: 1 / -1; }
+    .brand h1 { font-size: 1.5rem; }
+    .stat b { font-size: 1.3rem; }
+  }
+  @media (max-width: 420px) {
+    .stats { gap: 6px; }
+    .stat { padding: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card, .sheet { transition: none; }
+    .card:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="var(--accent)"/><g fill="var(--accent-ink)"><ellipse cx="15" cy="17" rx="4" ry="5.5"/><ellipse cx="24" cy="13" rx="4" ry="5.5"/><ellipse cx="33" cy="17" rx="4" ry="5.5"/><path d="M24 22c-6 0-11 5-11 9.5S16 37 24 37s11-1.5 11-5.5S30 22 24 22z"/></g></svg>
+      <div>
+        <h1>Shelter Match</h1>
+        <p>Find a dog or cat to adopt from shelters across the country.</p>
+      </div>
+    </div>
+    <div class="stats" id="stats">
+      <div class="stat"><b id="statPets">0</b><span>pets available</span></div>
+      <div class="stat"><b id="statShelters">0</b><span>shelters</span></div>
+      <div class="stat"><b id="statStates">0</b><span>states covered</span></div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" id="tabAll" aria-selected="true" data-view="all">All pets</button>
+      <button class="tab" role="tab" id="tabFav" aria-selected="false" data-view="fav">Favorites (0)</button>
+    </div>
+  </header>
+
+  <section class="filters" aria-label="Search and filters">
+    <form id="filters" autocomplete="off">
+      <div class="field search">
+        <label for="q">Search</label>
+        <input id="q" type="search" placeholder="Name, breed, city, or shelter">
+      </div>
+      <div class="field">
+        <label for="state">State</label>
+        <select id="state"><option value="">All states</option></select>
+      </div>
+      <div class="field">
+        <label for="animal">Animal</label>
+        <select id="animal">
+          <option value="">All</option>
+          <option value="dog">Dog</option>
+          <option value="cat">Cat</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="age">Age</label>
+        <select id="age">
+          <option value="">All</option>
+          <option>Baby</option>
+          <option>Young</option>
+          <option>Adult</option>
+          <option>Senior</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="size">Size</label>
+        <select id="size">
+          <option value="">All</option>
+          <option>Small</option>
+          <option>Medium</option>
+          <option>Large</option>
+        </select>
+      </div>
+      <div class="row2">
+        <label class="check" for="kids"><input id="kids" type="checkbox"> Good with kids</label>
+        <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+          <label for="sort">Sort</label>
+          <select id="sort">
+            <option value="newest">Newest listed</option>
+            <option value="name">Name A–Z</option>
+            <option value="fee">Lowest fee</option>
+          </select>
+        </div>
+        <button type="button" class="btn ghost" id="clear">Clear filters</button>
+        <span class="count" id="count"></span>
+      </div>
+    </form>
+  </section>
+
+  <main>
+    <div class="grid" id="grid" aria-live="polite"></div>
+  </main>
+  <p class="foot">Sample listings are fictional and for demonstration. Shelter contact details are not real.</p>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetName" aria-hidden="true"></aside>
+
+<script>
+(function () {
+  'use strict';
+
+  var SHELTERS = {
+    s1:  { name: 'Harbor Hope Animal Rescue',    city: 'Seattle',       state: 'WA', address: '1420 Elliott Ave W',      phone: '(206) 555-0142', email: 'adopt@harborhope.example.org' },
+    s2:  { name: 'Golden State Paws Shelter',     city: 'Sacramento',    state: 'CA', address: '880 Riverfront Dr',       phone: '(916) 555-0177', email: 'hello@gspaws.example.org' },
+    s3:  { name: 'Red Rock Humane Society',       city: 'Flagstaff',     state: 'AZ', address: '2210 N Route 66',         phone: '(928) 555-0119', email: 'adoptions@redrockhs.example.org' },
+    s4:  { name: 'Mile High Animal Haven',        city: 'Denver',        state: 'CO', address: '3755 Brighton Blvd',      phone: '(303) 555-0163', email: 'info@milehighhaven.example.org' },
+    s5:  { name: 'Lone Star Second Chances',      city: 'Austin',        state: 'TX', address: '512 Congress Ave',        phone: '(512) 555-0151', email: 'adopt@lonestarsc.example.org' },
+    s6:  { name: 'Prairie Companions Shelter',    city: 'Omaha',         state: 'NE', address: '6400 Dodge St',           phone: '(402) 555-0128', email: 'care@prairiecompanions.example.org' },
+    s7:  { name: 'Great Lakes Pet Alliance',      city: 'Grand Rapids',  state: 'MI', address: '910 Monroe Ave NW',       phone: '(616) 555-0184', email: 'adopt@glpa.example.org' },
+    s8:  { name: 'Bluegrass Animal Friends',      city: 'Lexington',     state: 'KY', address: '1255 Winchester Rd',      phone: '(859) 555-0136', email: 'friends@bluegrassaf.example.org' },
+    s9:  { name: 'Peach State Paw Project',       city: 'Savannah',      state: 'GA', address: '45 Abercorn St',          phone: '(912) 555-0109', email: 'adopt@peachpaws.example.org' },
+    s10: { name: 'Sunshine Coast Rescue',         city: 'Tampa',         state: 'FL', address: '3301 W Kennedy Blvd',     phone: '(813) 555-0171', email: 'hello@sunshinecoastrescue.example.org' },
+    s11: { name: 'Blue Ridge Animal Shelter',     city: 'Asheville',     state: 'NC', address: '72 Patton Ave',           phone: '(828) 555-0147', email: 'adopt@blueridgeshelter.example.org' },
+    s12: { name: 'Liberty Bell Humane League',    city: 'Philadelphia',  state: 'PA', address: '2140 Spring Garden St',   phone: '(215) 555-0192', email: 'adoptions@libertybellhl.example.org' },
+    s13: { name: 'Empire City Animal Care',       city: 'Albany',        state: 'NY', address: '300 Washington Ave',      phone: '(518) 555-0158', email: 'care@empirecityac.example.org' },
+    s14: { name: 'North Woods Pet Haven',         city: 'Portland',      state: 'ME', address: '118 Commercial St',       phone: '(207) 555-0123', email: 'adopt@northwoodshaven.example.org' },
+    s15: { name: 'Twin Cities Rescue Collective', city: 'Minneapolis',   state: 'MN', address: '2900 Hennepin Ave',       phone: '(612) 555-0166', email: 'adopt@tcrescue.example.org' }
+  };
+
+  // listed: days since listing (lower = newer)
+  var PETS = [
+    { id: 1,  name: 'Biscuit',  type: 'dog', breed: 'Beagle mix',            age: 'Young',  sex: 'Male',   size: 'Medium', kids: true,  dogs: true,  cats: false, fee: 150, shelter: 's1',  listed: 2,  blurb: 'Follows his nose everywhere, then falls asleep on your feet.', desc: 'Biscuit is a 2-year-old beagle mix who came to us from a crowded county shelter. He is house-trained, walks well on a leash, and loves long sniffing walks. He has lived with children and other dogs, but chases cats.' },
+    { id: 2,  name: 'Mochi',    type: 'cat', breed: 'Domestic shorthair',    age: 'Adult',  sex: 'Female', size: 'Small',  kids: true,  dogs: false, cats: true,  fee: 75,  shelter: 's1',  listed: 9,  blurb: 'A lap cat who purrs the moment you sit down.', desc: 'Mochi is a 4-year-old calico who was surrendered when her owner moved. She is gentle with children, gets along with calm cats, and prefers a home without dogs. She is litter-trained and up to date on vaccines.' },
+    { id: 3,  name: 'Ranger',   type: 'dog', breed: 'German Shepherd',       age: 'Adult',  sex: 'Male',   size: 'Large',  kids: false, dogs: true,  cats: false, fee: 200, shelter: 's2',  listed: 5,  blurb: 'Smart, loyal, and ready for an active owner.', desc: 'Ranger is a 5-year-old German Shepherd with great basic obedience. He needs an experienced adopter and a home without small children. He enjoys hiking, fetch, and learning new commands.' },
+    { id: 4,  name: 'Pumpkin',  type: 'cat', breed: 'Orange tabby',          age: 'Baby',   sex: 'Male',   size: 'Small',  kids: true,  dogs: true,  cats: true,  fee: 90,  shelter: 's2',  listed: 1,  blurb: 'Tiny, fearless, and already chasing bottle caps.', desc: 'Pumpkin is a 12-week-old orange tabby kitten from a litter of five. He is playful, curious, and confident around the shelter dogs. He must go home with another kitten or to a home that already has a young cat.' },
+    { id: 5,  name: 'Sedona',   type: 'dog', breed: 'Australian Cattle Dog', age: 'Young',  sex: 'Female', size: 'Medium', kids: false, dogs: true,  cats: false, fee: 175, shelter: 's3',  listed: 12, blurb: 'Needs a job and a yard. Will happily herd your tennis balls.', desc: 'Sedona is an 18-month-old cattle dog with endless energy. She is best suited to an active home with experience in herding breeds. She is crate-trained and knows sit, stay, and down.' },
+    { id: 6,  name: 'Juniper',  type: 'cat', breed: 'Siamese mix',           age: 'Senior', sex: 'Female', size: 'Small',  kids: true,  dogs: true,  cats: true,  fee: 25,  shelter: 's3',  listed: 30, blurb: 'Talkative senior lady looking for a sunny window.', desc: 'Juniper is 11 years old and still full of opinions. She was adopted as a kitten and returned when her family could no longer care for her. She is healthy, on no medication, and gets along with everyone.' },
+    { id: 7,  name: 'Aspen',    type: 'dog', breed: 'Labrador Retriever',    age: 'Adult',  sex: 'Female', size: 'Large',  kids: true,  dogs: true,  cats: true,  fee: 180, shelter: 's4',  listed: 3,  blurb: 'The classic family dog. Loves kids, swimming, and snacks.', desc: 'Aspen is a 4-year-old yellow Lab who adores people of all ages. She has lived with cats and dogs, is fully house-trained, and would love a family who takes her on weekend adventures.' },
+    { id: 8,  name: 'Nimbus',   type: 'cat', breed: 'Russian Blue mix',      age: 'Young',  sex: 'Male',   size: 'Medium', kids: true,  dogs: false, cats: true,  fee: 85,  shelter: 's4',  listed: 7,  blurb: 'Quiet, elegant, and secretly obsessed with feather toys.', desc: 'Nimbus is a 1-year-old gray cat with a plush coat. He is shy for the first day and then becomes a shadow who follows you from room to room. He prefers a calm home without dogs.' },
+    { id: 9,  name: 'Tex',      type: 'dog', breed: 'Pit Bull Terrier mix',  age: 'Adult',  sex: 'Male',   size: 'Large',  kids: true,  dogs: false, cats: false, fee: 100, shelter: 's5',  listed: 20, blurb: 'A 65-pound cuddle bug who thinks he is a lap dog.', desc: 'Tex is a 6-year-old pit mix who has waited at the shelter longer than any other dog. He is gentle with children, loves belly rubs, and would do best as the only pet in the home. His adoption fee is reduced.' },
+    { id: 10, name: 'Luna',     type: 'cat', breed: 'Tuxedo',                age: 'Adult',  sex: 'Female', size: 'Medium', kids: true,  dogs: true,  cats: false, fee: 75,  shelter: 's5',  listed: 4,  blurb: 'Dressed for a party, happy to stay home.', desc: 'Luna is a 3-year-old tuxedo cat who was found as a stray and never claimed. She is affectionate, playful in short bursts, and would prefer to be the only cat. She has lived peacefully with a dog.' },
+    { id: 11, name: 'Willa',    type: 'dog', breed: 'Corgi mix',             age: 'Senior', sex: 'Female', size: 'Small',  kids: true,  dogs: true,  cats: true,  fee: 50,  shelter: 's6',  listed: 15, blurb: 'Short legs, big heart, slow walks.', desc: 'Willa is a 9-year-old corgi mix surrendered when her owner entered assisted living. She is calm, house-trained, and good with everyone. She takes a daily joint supplement, which the shelter will provide for the first month.' },
+    { id: 12, name: 'Clover',   type: 'cat', breed: 'Domestic longhair',     age: 'Baby',   sex: 'Female', size: 'Small',  kids: true,  dogs: true,  cats: true,  fee: 90,  shelter: 's6',  listed: 6,  blurb: 'A fluffy kitten with a motor that never stops.', desc: 'Clover is a 14-week-old longhair kitten raised in a foster home with kids, dogs, and cats. She is litter-trained and will need regular brushing as her coat grows in.' },
+    { id: 13, name: 'Huck',     type: 'dog', breed: 'Golden Retriever mix',  age: 'Baby',   sex: 'Male',   size: 'Large',  kids: true,  dogs: true,  cats: true,  fee: 250, shelter: 's7',  listed: 1,  blurb: 'Puppy energy with a golden smile.', desc: 'Huck is a 5-month-old golden mix puppy who will grow to about 70 pounds. He is learning house-training and basic manners in foster care. Adopters must commit to a puppy training class.' },
+    { id: 14, name: 'Olive',    type: 'cat', breed: 'Bombay mix',            age: 'Adult',  sex: 'Female', size: 'Small',  kids: false, dogs: false, cats: false, fee: 60,  shelter: 's7',  listed: 18, blurb: 'A sleek black cat who wants to be your one and only.', desc: 'Olive is a 5-year-old black cat with copper eyes. She is loving with adults but startled by sudden noise, so she needs a quiet home with no other pets and no young children.' },
+    { id: 15, name: 'Bourbon',  type: 'dog', breed: 'Boxer',                 age: 'Adult',  sex: 'Male',   size: 'Large',  kids: true,  dogs: true,  cats: false, fee: 150, shelter: 's8',  listed: 8,  blurb: 'Goofy, bouncy, and endlessly loyal.', desc: 'Bourbon is a 3-year-old fawn boxer who came in as a stray. He is friendly with people and dogs of his size, loves to play, and is learning not to jump up in greeting.' },
+    { id: 16, name: 'Daisy',    type: 'dog', breed: 'Dachshund mix',         age: 'Adult',  sex: 'Female', size: 'Small',  kids: true,  dogs: true,  cats: true,  fee: 125, shelter: 's8',  listed: 11, blurb: 'Small enough for an apartment, brave enough for anywhere.', desc: 'Daisy is a 4-year-old dachshund mix who loves to burrow under blankets. She is house-trained, quiet, and gets along with cats, dogs, and respectful children.' },
+    { id: 17, name: 'Magnolia', type: 'cat', breed: 'Maine Coon mix',        age: 'Adult',  sex: 'Female', size: 'Large',  kids: true,  dogs: true,  cats: true,  fee: 95,  shelter: 's9',  listed: 14, blurb: 'A gentle giant with tufted ears and a soft chirp.', desc: 'Magnolia is a 6-year-old Maine Coon mix weighing 15 pounds. She is easygoing with kids and other pets and enjoys being brushed. She would love a tall cat tree.' },
+    { id: 18, name: 'Rufus',    type: 'dog', breed: 'Bloodhound mix',        age: 'Senior', sex: 'Male',   size: 'Large',  kids: true,  dogs: true,  cats: true,  fee: 40,  shelter: 's9',  listed: 25, blurb: 'Droopy ears, soulful eyes, and a very slow walk.', desc: 'Rufus is an 8-year-old hound who spent his life as an outdoor dog. He is now enjoying soft beds and air conditioning. He is calm, friendly with all animals, and perfect for a quiet household.' },
+    { id: 19, name: 'Coral',    type: 'cat', breed: 'Dilute calico',         age: 'Young',  sex: 'Female', size: 'Small',  kids: true,  dogs: false, cats: true,  fee: 80,  shelter: 's10', listed: 3,  blurb: 'Soft pastel colors and an even softer personality.', desc: 'Coral is a 10-month-old dilute calico who loves window perches and string toys. She is good with kids and cats and would prefer a home without dogs.' },
+    { id: 20, name: 'Gator',    type: 'dog', breed: 'Catahoula Leopard Dog', age: 'Young',  sex: 'Male',   size: 'Large',  kids: false, dogs: true,  cats: false, fee: 160, shelter: 's10', listed: 10, blurb: 'Striking coat, sharp mind, needs room to run.', desc: 'Gator is a 2-year-old Catahoula with a merle coat and one blue eye. He is athletic and smart and needs an active adopter with a fenced yard. Not recommended for homes with small children or cats.' },
+    { id: 21, name: 'Hazel',    type: 'dog', breed: 'Border Collie mix',     age: 'Adult',  sex: 'Female', size: 'Medium', kids: true,  dogs: true,  cats: true,  fee: 140, shelter: 's11', listed: 6,  blurb: 'Learns a new trick before you finish explaining it.', desc: 'Hazel is a 3-year-old border collie mix who excels at agility and puzzle toys. She is gentle with kids and other animals but needs daily mental exercise to stay happy.' },
+    { id: 22, name: 'Smokey',   type: 'cat', breed: 'Gray tabby',            age: 'Senior', sex: 'Male',   size: 'Medium', kids: true,  dogs: true,  cats: true,  fee: 20,  shelter: 's11', listed: 40, blurb: 'A mellow old gentleman who asks for very little.', desc: 'Smokey is 13 years old and has been at the shelter for over a month. He is healthy for his age, loves chin scratches, and gets along with everyone. His fee is sponsored by a donor.' },
+    { id: 23, name: 'Penny',    type: 'dog', breed: 'Chihuahua mix',         age: 'Adult',  sex: 'Female', size: 'Small',  kids: false, dogs: true,  cats: true,  fee: 110, shelter: 's12', listed: 9,  blurb: 'Seven pounds of loyalty with a big-dog bark.', desc: 'Penny is a 5-year-old chihuahua mix who bonds deeply with her person. She is best in an adult-only home, enjoys the company of other small dogs, and is fine with cats.' },
+    { id: 24, name: 'Franklin', type: 'cat', breed: 'British Shorthair mix', age: 'Adult',  sex: 'Male',   size: 'Medium', kids: true,  dogs: true,  cats: true,  fee: 100, shelter: 's12', listed: 2,  blurb: 'Round face, round body, perfectly round purr.', desc: 'Franklin is a 4-year-old British Shorthair mix with a dense blue-gray coat. He is laid-back, tolerant of kids and dogs, and happy to supervise from the couch.' },
+    { id: 25, name: 'Maple',    type: 'dog', breed: 'Husky mix',             age: 'Young',  sex: 'Female', size: 'Large',  kids: true,  dogs: true,  cats: false, fee: 185, shelter: 's13', listed: 4,  blurb: 'Built for snow, happy with a big backyard and a running partner.', desc: 'Maple is a 2-year-old husky mix with a thick coat and a love of cold weather. She is friendly with kids and dogs, strong on the leash, and needs a securely fenced yard.' },
+    { id: 26, name: 'Pickles',  type: 'cat', breed: 'Domestic shorthair',    age: 'Baby',   sex: 'Male',   size: 'Small',  kids: true,  dogs: true,  cats: true,  fee: 90,  shelter: 's13', listed: 5,  blurb: 'A brown tabby kitten with endless zoomies.', desc: 'Pickles is a 16-week-old tabby kitten raised in foster with dogs and kids. He is confident, playful, and litter-trained. He would do well with another young cat.' },
+    { id: 27, name: 'Barnaby',  type: 'dog', breed: 'Newfoundland mix',      age: 'Adult',  sex: 'Male',   size: 'Large',  kids: true,  dogs: true,  cats: true,  fee: 175, shelter: 's14', listed: 13, blurb: 'A 110-pound teddy bear who loves the water.', desc: 'Barnaby is a 4-year-old Newfoundland mix. He is calm, patient with children, and gentle with all animals. He drools, sheds, and is worth every bit of it.' },
+    { id: 28, name: 'Cricket',  type: 'cat', breed: 'Torbie',                age: 'Young',  sex: 'Female', size: 'Small',  kids: true,  dogs: true,  cats: true,  fee: 80,  shelter: 's14', listed: 7,  blurb: 'Small, spotted, and always chirping at birds.', desc: 'Cricket is a 1-year-old torbie who loves watching birds from the window. She is social with people, kids, and other animals, and plays fetch with crumpled paper.' },
+    { id: 29, name: 'Fjord',    type: 'dog', breed: 'Great Pyrenees',        age: 'Senior', sex: 'Male',   size: 'Large',  kids: true,  dogs: true,  cats: true,  fee: 60,  shelter: 's15', listed: 22, blurb: 'A snowy mountain of calm who guards the couch.', desc: 'Fjord is a 7-year-old Great Pyrenees retired from farm work. He is quiet indoors, gentle with everyone, and still enjoys a slow evening patrol of the yard.' },
+    { id: 30, name: 'Birdie',   type: 'cat', breed: 'Domestic shorthair',    age: 'Adult',  sex: 'Female', size: 'Small',  kids: false, dogs: false, cats: true,  fee: 65,  shelter: 's15', listed: 16, blurb: 'A shy sweetheart who blossoms in a quiet home.', desc: 'Birdie is a 3-year-old gray-and-white cat who was rescued from a hoarding situation. She is slowly learning to trust people and does best in a calm adult home with one other gentle cat.' }
+  ];
+
+  var STATE_NAMES = { WA: 'Washington', CA: 'California', AZ: 'Arizona', CO: 'Colorado', TX: 'Texas', NE: 'Nebraska', MI: 'Michigan', KY: 'Kentucky', GA: 'Georgia', FL: 'Florida', NC: 'North Carolina', PA: 'Pennsylvania', NY: 'New York', ME: 'Maine', MN: 'Minnesota' };
+
+  var STORE_KEY = 'shelterMatch.favorites';
+  var favorites = loadFavorites();
+  var view = 'all';
+  var openId = null;
+
+  function loadFavorites() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveFavorites() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(favorites)); } catch (e) { /* storage unavailable */ }
+  }
+  function isFav(id) { return favorites.indexOf(id) !== -1; }
+  function toggleFav(id) {
+    var i = favorites.indexOf(id);
+    if (i === -1) favorites.push(id); else favorites.splice(i, 1);
+    saveFavorites();
+    render();
+    if (openId === id) openDetails(id, true);
+  }
+
+  // DOM
+  var $ = function (id) { return document.getElementById(id); };
+  var grid = $('grid'), countEl = $('count');
+  var q = $('q'), stateSel = $('state'), animalSel = $('animal'), ageSel = $('age'), sizeSel = $('size'), kids = $('kids'), sortSel = $('sort');
+  var sheet = $('sheet'), scrim = $('scrim');
+
+  // Stats and state dropdown
+  (function init() {
+    var states = {};
+    var shelters = {};
+    PETS.forEach(function (p) { var s = SHELTERS[p.shelter]; states[s.state] = true; shelters[p.shelter] = true; });
+    $('statPets').textContent = PETS.length;
+    $('statShelters').textContent = Object.keys(shelters).length;
+    $('statStates').textContent = Object.keys(states).length;
+    Object.keys(states).sort(function (a, b) { return STATE_NAMES[a].localeCompare(STATE_NAMES[b]); }).forEach(function (code) {
+      var o = document.createElement('option');
+      o.value = code; o.textContent = STATE_NAMES[code] + ' (' + code + ')';
+      stateSel.appendChild(o);
+    });
+  })();
+
+  function matches(p) {
+    var s = SHELTERS[p.shelter];
+    if (view === 'fav' && !isFav(p.id)) return false;
+    if (stateSel.value && s.state !== stateSel.value) return false;
+    if (animalSel.value && p.type !== animalSel.value) return false;
+    if (ageSel.value && p.age !== ageSel.value) return false;
+    if (sizeSel.value && p.size !== sizeSel.value) return false;
+    if (kids.checked && !p.kids) return false;
+    var text = q.value.trim().toLowerCase();
+    if (text) {
+      var hay = [p.name, p.breed, s.city, s.name, STATE_NAMES[s.state]].join(' ').toLowerCase();
+      if (hay.indexOf(text) === -1) return false;
+    }
+    return true;
+  }
+
+  function sorted(list) {
+    var mode = sortSel.value;
+    return list.slice().sort(function (a, b) {
+      if (mode === 'name') return a.name.localeCompare(b.name);
+      if (mode === 'fee') return a.fee - b.fee || a.name.localeCompare(b.name);
+      return a.listed - b.listed || a.name.localeCompare(b.name);
+    });
+  }
+
+  function dogSvg() {
+    return '<svg viewBox="0 0 64 64" aria-hidden="true" fill="currentColor"><path d="M14 20c-4-6-2-12 2-12 3 0 6 4 8 8h16c2-4 5-8 8-8 4 0 6 6 2 12 3 4 4 9 4 14 0 11-9 18-22 18S10 45 10 34c0-5 1-10 4-14z" opacity=".25"/><path d="M20 16c2-5 5-8 7-8 1 0 2 3 1 8h8c-1-5 0-8 1-8 2 0 5 3 7 8 2 4 3 9 3 13 0 10-7 16-15 16S17 39 17 29c0-4 1-9 3-13z"/><circle cx="26" cy="28" r="2.5" fill="var(--surface)"/><circle cx="38" cy="28" r="2.5" fill="var(--surface)"/><path d="M32 33c-2 0-3 1-3 2.5 0 1 1.5 2.5 3 2.5s3-1.5 3-2.5c0-1.5-1-2.5-3-2.5z" fill="var(--surface)"/></svg>';
+  }
+  function catSvg() {
+    return '<svg viewBox="0 0 64 64" aria-hidden="true" fill="currentColor"><path d="M16 12l8 8h16l8-8v16c0 12-7 20-16 20S16 40 16 28z" opacity=".25"/><path d="M19 15l7 6h12l7-6v13c0 10-6 17-13 17s-13-7-13-17z"/><circle cx="26" cy="29" r="2.3" fill="var(--surface)"/><circle cx="38" cy="29" r="2.3" fill="var(--surface)"/><path d="M32 33l-2 2.5h4z" fill="var(--surface)"/><path d="M8 36h12M8 40h12M44 36h12M44 40h12" stroke="currentColor" stroke-width="1.5" opacity=".6"/></svg>';
+  }
+  var pinSvg = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+  var heartSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.6-9.3-9A5.3 5.3 0 0 1 12 6.4a5.3 5.3 0 0 1 9.3 5.6C19 16.4 12 21 12 21z"/></svg>';
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function render() {
+    var list = sorted(PETS.filter(matches));
+    var total = view === 'fav' ? favorites.length : PETS.length;
+    countEl.textContent = list.length + ' of ' + total + (list.length === 1 ? ' pet' : ' pets');
+    $('tabFav').textContent = 'Favorites (' + favorites.length + ')';
+
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty"><h2>' + (view === 'fav' && !favorites.length ? 'No favorites yet' : 'No pets match these filters') + '</h2><p>' + (view === 'fav' && !favorites.length ? 'Tap the heart on any pet to save it here.' : 'Try clearing a filter or searching a different state.') + '</p></div>';
+      return;
+    }
+    grid.innerHTML = list.map(function (p) {
+      var s = SHELTERS[p.shelter];
+      return '<article class="card ' + p.type + '">' +
+        '<button class="card-btn" data-open="' + p.id + '" aria-label="View details for ' + esc(p.name) + '">' +
+          '<div class="art">' + (p.type === 'dog' ? dogSvg() : catSvg()) + '</div>' +
+          '<div class="body">' +
+            '<div class="name"><h3>' + esc(p.name) + '</h3><span class="pill">' + p.type + '</span></div>' +
+            '<div class="meta"><b>' + esc(p.breed) + '</b> · ' + p.age + ' · ' + p.sex + ' · ' + p.size + '</div>' +
+            '<div class="blurb">' + esc(p.blurb) + '</div>' +
+            '<div class="where">' + pinSvg + '<span>' + esc(s.city) + ', ' + s.state + ' · ' + esc(s.name) + '</span></div>' +
+          '</div>' +
+        '</button>' +
+        '<button class="heart" data-fav="' + p.id + '" aria-pressed="' + isFav(p.id) + '" aria-label="' + (isFav(p.id) ? 'Remove ' : 'Save ') + esc(p.name) + (isFav(p.id) ? ' from favorites' : ' to favorites') + '">' + heartSvg + '</button>' +
+      '</article>';
+    }).join('');
+  }
+
+  function yn(label, v) { return '<span class="' + (v ? 'yes' : '') + '">' + label + ': ' + (v ? 'Yes' : 'No') + '</span>'; }
+
+  function openDetails(id, keepFocus) {
+    var p = PETS.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    var s = SHELTERS[p.shelter];
+    openId = id;
+    sheet.className = 'sheet open ' + p.type;
+    sheet.setAttribute('aria-hidden', 'false');
+    scrim.classList.add('open');
+    sheet.innerHTML =
+      '<div class="art">' + (p.type === 'dog' ? dogSvg() : catSvg()) + '</div>' +
+      '<div class="inner">' +
+        '<div class="head"><div><h2 id="sheetName">' + esc(p.name) + '</h2><div class="meta"><b>' + esc(p.breed) + '</b> · ' + p.type + '</div></div>' +
+          '<div class="actions"><button class="heart" style="position:static" data-fav="' + p.id + '" aria-pressed="' + isFav(p.id) + '" aria-label="' + (isFav(p.id) ? 'Remove from favorites' : 'Save to favorites') + '">' + heartSvg + '</button>' +
+          '<button class="close" id="closeSheet" aria-label="Close details"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>' +
+        '<p>' + esc(p.desc) + '</p>' +
+        '<dl class="facts">' +
+          '<div><dt>Age</dt><dd>' + p.age + '</dd></div>' +
+          '<div><dt>Sex</dt><dd>' + p.sex + '</dd></div>' +
+          '<div><dt>Size</dt><dd>' + p.size + '</dd></div>' +
+          '<div><dt>Adoption fee</dt><dd class="fee">$' + p.fee + '</dd></div>' +
+        '</dl>' +
+        '<div class="yesno">' + yn('Good with kids', p.kids) + yn('Good with dogs', p.dogs) + yn('Good with cats', p.cats) + yn('Vaccinated', true) + yn('Spayed/neutered', true) + '</div>' +
+        '<div class="shelter"><h3>' + esc(s.name) + '</h3>' +
+          '<p>' + esc(s.address) + ', ' + esc(s.city) + ', ' + s.state + '</p>' +
+          '<p>Phone: ' + esc(s.phone) + '</p>' +
+          '<p>Email: <a href="mailto:' + esc(s.email) + '">' + esc(s.email) + '</a></p>' +
+          '<p class="meta">Listed ' + (p.listed === 1 ? '1 day' : p.listed + ' days') + ' ago. Call or email the shelter to schedule a visit.</p>' +
+        '</div>' +
+        '<button class="btn primary" id="closeSheet2">Close</button>' +
+      '</div>';
+    if (!keepFocus) $('closeSheet').focus();
+  }
+  function closeDetails() {
+    if (openId === null) return;
+    var id = openId;
+    openId = null;
+    sheet.classList.remove('open');
+    sheet.setAttribute('aria-hidden', 'true');
+    scrim.classList.remove('open');
+    var btn = grid.querySelector('[data-open="' + id + '"]');
+    if (btn) btn.focus();
+  }
+
+  // Events
+  document.addEventListener('click', function (e) {
+    var fav = e.target.closest('[data-fav]');
+    if (fav) { toggleFav(Number(fav.getAttribute('data-fav'))); return; }
+    var open = e.target.closest('[data-open]');
+    if (open) { openDetails(Number(open.getAttribute('data-open'))); return; }
+    if (e.target.closest('#closeSheet') || e.target.closest('#closeSheet2') || e.target === scrim) closeDetails();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDetails(); });
+  $('filters').addEventListener('submit', function (e) { e.preventDefault(); });
+  ['input', 'change'].forEach(function (ev) { $('filters').addEventListener(ev, render); });
+  $('clear').addEventListener('click', function () {
+    q.value = ''; stateSel.value = ''; animalSel.value = ''; ageSel.value = ''; sizeSel.value = ''; kids.checked = false; sortSel.value = 'newest';
+    render(); q.focus();
+  });
+  document.querySelectorAll('.tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      view = t.getAttribute('data-view');
+      document.querySelectorAll('.tab').forEach(function (x) { x.setAttribute('aria-selected', x === t ? 'true' : 'false'); });
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
